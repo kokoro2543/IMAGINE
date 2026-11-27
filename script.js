@@ -52,7 +52,24 @@ function landing(){step=-1;app.innerHTML=`<section class="hero fade"><div><div c
 
 function syncCityColor(){const answered=answers.filter(x=>x!==null).length;document.querySelectorAll("#cityBackground .colorSpot").forEach((spot,i)=>spot.classList.toggle("active",i<answered));document.querySelector("#cityBackground .cityFullColor").classList.toggle("active",answered===scenes.length)}
 
-function start(){answers=Array(scenes.length).fill(null);syncCityColor();selectedJob={};lastEnergy=null;quizOrder=[...Array(scenes.length).keys()];step=0;showScene()}
+function start(){
+  if(bgMusic && bgMusic.paused){
+    bgMusic.play().then(()=>{
+      musicToggle.textContent="♫ MUSIC ON";
+      musicToggle.classList.add("playing");
+    }).catch(error=>{
+      console.log("Music error:",error);
+    });
+  }
+
+  answers=Array(scenes.length).fill(null);
+  syncCityColor();
+  selectedJob={};
+  lastEnergy=null;
+  quizOrder=[...Array(scenes.length).keys()];
+  step=0;
+  showScene();
+}
 
 function showScene(){const i=quizOrder[step],s=scenes[i],opts=shuffle(s.o.map((o,j)=>({o,j})));let pct=(step/scenes.length)*100;const energy=lastEnergy?`<div class="energyChip"><i class="energyOrb" style="background:${majors[lastEnergy].color};box-shadow:0 0 18px ${majors[lastEnergy].color}"></i><span>COLLECT · เก็บพลังสีแล้ว</span></div>`:'';app.innerHTML=`<section class="screen fade"><div class="progressHead"><span>${s.chapter}</span><span>${step+1} / ${scenes.length}</span></div><div class="track"><div class="fill" style="width:${pct}%"></div></div>${collectionDock()}<div class="eyebrow">INTERACT · ฉาก ${step+1}</div>${energy}<h2 class="question">${s.title}</h2><p class="sceneIntro">${s.intro}</p><div class="choices">${opts.map(({o,j},n)=>`<button class="choice" onclick="answer(${i},${j})"><span class="num">${String(n+1).padStart(2,'0')}</span><span class="choiceText">${o[0]}</span></button>`).join('')}</div><div class="nav"><button class="ghost" onclick="back()">← ย้อนกลับ</button><span class="small">CHOOSE · เลือกคำตอบที่ตรงกับตัวเอง</span></div></section>`}
 
@@ -252,14 +269,26 @@ async function answer(i, j) {
   }
 }
 
+
 const bgMusic = document.getElementById("bgMusic");
 const musicToggle = document.getElementById("musicToggle");
 const musicVolume = document.getElementById("musicVolume");
 const volumeValue = document.getElementById("volumeValue");
 
 if (bgMusic && musicToggle && musicVolume && volumeValue) {
-  bgMusic.volume = 0.3;
+  bgMusic.volume = Number(musicVolume.value) / 100;
 
+  function updateMusicButton() {
+    if (bgMusic.paused) {
+      musicToggle.textContent = "♫ MUSIC OFF";
+      musicToggle.classList.remove("playing");
+    } else {
+      musicToggle.textContent = "♫ MUSIC ON";
+      musicToggle.classList.add("playing");
+    }
+  }
+
+  // ปรับระดับเสียง
   musicVolume.addEventListener("input", () => {
     const volume = Number(musicVolume.value);
 
@@ -268,22 +297,33 @@ if (bgMusic && musicToggle && musicVolume && volumeValue) {
     volumeValue.textContent = volume + "%";
   });
 
+  // เปิด / ปิดเพลง
   musicToggle.addEventListener("click", async () => {
     if (bgMusic.paused) {
       try {
-        bgMusic.muted = false;
+        bgMusic.muted = Number(musicVolume.value) === 0;
         await bgMusic.play();
-
-        musicToggle.textContent = "♫ MUSIC ON";
-        musicToggle.classList.add("playing");
+        updateMusicButton();
       } catch (error) {
         console.error("เล่นเพลงไม่สำเร็จ:", error);
-        musicToggle.textContent = "♫ MUSIC ERROR";
       }
     } else {
       bgMusic.pause();
-      musicToggle.textContent = "♫ MUSIC OFF";
-      musicToggle.classList.remove("playing");
+      updateMusicButton();
     }
   });
+
+  // อัปเดตปุ่มตามสถานะเพลง
+  bgMusic.addEventListener("play", updateMusicButton);
+  bgMusic.addEventListener("pause", updateMusicButton);
+
+  // พยายามเล่นเพลงอัตโนมัติเมื่อเข้าเว็บไซต์
+  bgMusic.play()
+    .then(() => {
+      updateMusicButton();
+    })
+    .catch((error) => {
+      console.log("Browser blocked autoplay:", error);
+      musicToggle.textContent = "♫ CLICK TO PLAY";
+    });
 }
